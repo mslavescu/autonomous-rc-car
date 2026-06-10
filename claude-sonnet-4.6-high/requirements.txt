@@ -1,0 +1,17 @@
+# ESP32-CAM Autonomous RC Car Server — Python dependencies
+# Install with:   pip install -r requirements.txt
+
+# Core
+opencv-python>=4.8.0        # Computer vision (lane detection, frame I/O)
+numpy>=1.24.0               # Array operations
+flask>=3.0.0                # Dashboard web server
+requests>=2.31.0            # HTTP client for ESP32-CAM control
+
+# Depth estimation (obstacle avoidance)
+torch>=2.0.0                # MiDaS neural network runtime
+torchvision>=0.15.0         # Image transforms for MiDaS
+timm>=0.9.0                 # Required by MiDaS model architecture
+
+# GPU acceleration (optional — CUDA-capable GPU only)
+# torch>=2.0.0+cu118        # uncomment for CUDA 11.8
+# torchvision>=0.15.0+cu118 # and comment out the CPU-only lines above

@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RC Car — Control Dashboard</title>
+<style>
+/* ── Design tokens ────────────────────────────────────────────────── */
+:root {
+  --bg0:    #080c10;
+  --bg1:    #0e1419;
+  --bg2:    #141c24;
+  --bg3:    #1c2733;
+  --go:     #00e676;
+  --go-dim: #00632e;
+  --stop:   #ff3b30;
+  --warn:   #ffb340;
+  --cyan:   #00d4e8;
+  --blue:   #1a8cff;
+  --purple: #b48aff;
+  --text:   #c8d8e8;
+  --dim:    #4a6070;
+  --mono:   'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+  --sans:   'Inter', system-ui, sans-serif;
+  --r:      6px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+
+body {
+  background: var(--bg0);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Header ──────────────────────────────────────────────────────── */
+header {
+  height: 44px;
+  background: var(--bg1);
+  border-bottom: 1px solid #1a2840;
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  gap: 16px;
+  flex-shrink: 0;
+}
+.logo {
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--cyan);
+}
+.logo span { color: var(--go); }
+.pip { width: 1px; height: 22px; background: #1e3050; }
+
+#conn-badge {
+  display: flex; align-items: center; gap: 6px;
+  font-family: var(--mono); font-size: 11px; color: var(--dim);
+}
+.dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--dim);
+  transition: background 0.4s;
+}
+.dot.live { background: var(--go); box-shadow: 0 0 8px var(--go-dim); }
+.dot.offline { background: var(--stop); }
+
+.header-right { margin-left: auto; display: flex; gap: 12px; align-items: center; }
+#fps-display {
+  font-family: var(--mono); font-size: 11px; color: var(--dim);
+}
+#ip-display {
+  font-family: var(--mono); font-size: 11px; color: #2a4060;
+}
+
+/* ── Main Layout ─────────────────────────────────────────────────── */
+main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  gap: 10px;
+  padding: 10px;
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* ── Video Panel ─────────────────────────────────────────────────── */
+.video-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.video-wrap {
+  position: relative;
+  flex: 1;
+  background: #000;
+  border-radius: var(--r);
+  overflow: hidden;
+  border: 1px solid #1a2840;
+}
+#video-feed {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.video-overlay {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  pointer-events: none;
+}
+.corner-mark {
+  position: absolute;
+  width: 18px; height: 18px;
+  border-color: var(--cyan);
+  border-style: solid;
+  border-width: 0;
+  opacity: 0.5;
+}
+.corner-mark.tl { top: 8px; left: 8px; border-top-width: 2px; border-left-width: 2px; }
+.corner-mark.tr { top: 8px; right: 8px; border-top-width: 2px; border-right-width: 2px; }
+.corner-mark.bl { bottom: 8px; left: 8px; border-bottom-width: 2px; border-left-width: 2px; }
+.corner-mark.br { bottom: 8px; right: 8px; border-bottom-width: 2px; border-right-width: 2px; }
+
+#no-signal {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: #000;
+}
+#no-signal .ns-icon { font-size: 42px; opacity: 0.25; }
+#no-signal .ns-text {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--dim);
+  letter-spacing: 2px;
+}
+#no-signal.hidden { display: none; }
+
+/* telemetry bar under video */
+.telem-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.telem-cell {
+  background: var(--bg1);
+  border: 1px solid #1a2840;
+  border-radius: var(--r);
+  padding: 8px 10px;
+}
+.telem-label {
+  font-size: 10px;
+  color: var(--dim);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 4px;
+}
+.telem-val {
+  font-family: var(--mono);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--cyan);
+}
+.telem-val.warn { color: var(--warn); }
+.telem-val.ok   { color: var(--go); }
+
+/* ── Right Panel ─────────────────────────────────────────────────── */
+.right-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #1e3050 transparent;
+}
+
+.card {
+  background: var(--bg1);
+  border: 1px solid #1a2840;
+  border-radius: var(--r);
+  padding: 12px 14px;
+}
+.card-title {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--dim);
+  margin-bottom: 10px;
+}
+
+/* ── Mode Toggle ─────────────────────────────────────────────────── */
+.mode-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.mode-btn {
+  padding: 12px 0;
+  border: 1px solid #1e3050;
+  border-radius: var(--r);
+  background: var(--bg2);
+  color: var(--dim);
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+}
+.mode-btn:hover { border-color: #2a4a6e; color: var(--text); }
+.mode-btn.active-manual {
+  background: #2a1400;
+  border-color: var(--warn);
+  color: var(--warn);
+  box-shadow: inset 0 0 10px #ff930030;
+}
+.mode-btn.active-auto {
+  background: #001a0e;
+  border-color: var(--go);
+  color: var(--go);
+  box-shadow: inset 0 0 10px #00ff6020;
+}
+
+/* ── D-Pad ───────────────────────────────────────────────────────── */
+.dpad {
+  display: grid;
+  grid-template-areas:
+    ". up ."
+    "left stop right"
+    ". down .";
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 5px;
+  max-width: 180px;
+  margin: 0 auto;
+}
+.dpad-btn {
+  padding: 0;
+  height: 50px;
+  border: 1px solid #1e3050;
+  border-radius: var(--r);
+  background: var(--bg2);
+  color: var(--dim);
+  font-size: 18px;
+  cursor: pointer;
+  transition: all 0.1s;
+  display: flex; align-items: center; justify-content: center;
+  user-select: none;
+}
+.dpad-btn:hover    { background: var(--bg3); color: var(--text); border-color: #2a4060; }
+.dpad-btn:active,
+.dpad-btn.pressed  { background: #0a2040; border-color: var(--cyan); color: var(--cyan); }
+[data-dir="up"]    { grid-area: up; }
+[data-dir="left"]  { grid-area: left; }
+[data-dir="stop"]  { grid-area: stop; background: #200; border-color: #400; color: var(--stop); }
+[data-dir="right"] { grid-area: right; }
+[data-dir="down"]  { grid-area: down; }
+
+.key-hint {
+  text-align: center;
+  font-size: 10px;
+  color: var(--dim);
+  margin-top: 8px;
+}
+
+/* ── Steering Gauge ──────────────────────────────────────────────── */
+.gauge-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 4px 0 8px;
+}
+#steering-gauge { display: block; }
+
+/* ── Motor bars ──────────────────────────────────────────────────── */
+.motor-row {
+  display: grid;
+  grid-template-columns: 28px 1fr 28px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.motor-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--dim);
+  text-align: center;
+}
+.motor-track {
+  height: 10px;
+  background: var(--bg3);
+  border-radius: 5px;
+  position: relative;
+  overflow: hidden;
+}
+.motor-fill {
+  position: absolute;
+  top: 0; bottom: 0;
+  border-radius: 5px;
+  transition: all 0.1s;
+}
+.motor-fill.fwd { background: var(--go); }
+.motor-fill.bwd { background: var(--stop); }
+.motor-val {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--cyan);
+  text-align: right;
+}
+
+/* ── Slider controls ────────────────────────────────────────────── */
+.slider-row {
+  margin-bottom: 8px;
+}
+.slider-row:last-child { margin-bottom: 0; }
+.slider-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.slider-name {
+  font-size: 11px;
+  color: var(--dim);
+}
+.slider-val {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--cyan);
+  min-width: 40px;
+  text-align: right;
+}
+input[type=range] {
+  width: 100%;
+  height: 4px;
+  -webkit-appearance: none;
+  background: var(--bg3);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--cyan);
+  cursor: pointer;
+}
+input[type=range]:focus::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px #00d4e830;
+}
+
+/* ── Apply button ────────────────────────────────────────────────── */
+.apply-btn {
+  width: 100%;
+  padding: 8px;
+  margin-top: 10px;
+  background: #0a1e30;
+  border: 1px solid #1e4060;
+  border-radius: var(--r);
+  color: var(--cyan);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.apply-btn:hover { background: #0e2a44; border-color: var(--cyan); }
+
+/* ── Lane status pills ───────────────────────────────────────────── */
+.lane-status {
+  display: flex;
+  gap: 6px;
+}
+.lane-pill {
+  flex: 1;
+  padding: 5px 0;
+  border-radius: 4px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 11px;
+  background: var(--bg3);
+  color: var(--dim);
+  border: 1px solid #1a2840;
+  transition: all 0.3s;
+}
+.lane-pill.detected {
+  background: #001a0a;
+  color: var(--go);
+  border-color: var(--go-dim);
+}
+
+/* ── Threat level indicator ──────────────────────────────────────── */
+.threat-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 0;
+  border-radius: var(--r);
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  border: 1px solid #1a2840;
+  background: var(--bg3);
+  color: var(--dim);
+  transition: all 0.3s;
+  margin-bottom: 10px;
+}
+.threat-badge.clear    { background:#001a0a; color:var(--go);   border-color:var(--go-dim); }
+.threat-badge.caution  { background:#1a1000; color:var(--warn); border-color:#804000; }
+.threat-badge.danger   { background:#1a0000; color:var(--stop); border-color:#600000;
+                         animation: pulse-danger 0.8s infinite; }
+.threat-badge.stopping { background:#0d0000; color:#ff2020;     border-color:#500000;
+                         animation: pulse-danger 0.4s infinite; }
+@keyframes pulse-danger { 0%,100%{opacity:1} 50%{opacity:0.6} }
+
+/* ── Zone bars ───────────────────────────────────────────────────── */
+.zone-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.zone-cell { display:flex; flex-direction:column; gap:3px; align-items:center; }
+.zone-label { font-size:9px; color:var(--dim); font-family:var(--mono); }
+.zone-track {
+  width: 100%; height: 32px;
+  background: var(--bg3);
+  border-radius: 3px;
+  position: relative; overflow: hidden;
+  border: 1px solid #1a2840;
+}
+.zone-fill {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  border-radius: 3px;
+  transition: height 0.18s, background 0.2s;
+}
+.zone-fill.ok   { background: var(--go); }
+.zone-fill.warn { background: var(--warn); }
+.zone-fill.bad  { background: var(--stop); }
+.zone-val { font-family:var(--mono); font-size:10px; color:var(--dim); }
+
+/* ── Model status ────────────────────────────────────────────────── */
+.model-status {
+  display:flex; align-items:center; gap:6px;
+  font-family:var(--mono); font-size:10px; color:var(--dim); margin-bottom:8px;
+}
+.model-dot {
+  width:7px; height:7px; border-radius:50%; background:var(--dim); flex-shrink:0;
+}
+.model-dot.ready   { background:var(--go); }
+.model-dot.loading { background:var(--warn); animation:blink 1s infinite; }
+.model-dot.error   { background:var(--stop); }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* ── Avoidance direction ─────────────────────────────────────────── */
+.avoid-row {
+  display:flex; align-items:center; justify-content:center; gap:10px; padding:6px 0;
+}
+.avoid-arrow { font-size:22px; color:var(--dim); transition:all 0.2s; opacity:0.3; }
+.avoid-arrow.active { color:var(--blue); opacity:1; }
+.avoid-arrow.active-back { color:var(--stop); opacity:1; }
+.avoid-label { font-family:var(--mono); font-size:10px; color:var(--dim); min-width:44px; text-align:center; }
+
+/* ── Depth panel ─────────────────────────────────────────────────── */
+.depth-panel {
+  overflow:hidden; transition:max-height 0.3s, opacity 0.25s;
+  max-height:0; opacity:0;
+}
+.depth-panel.open { max-height:220px; opacity:1; }
+.depth-img { width:100%; display:block; border-radius:4px; border:1px solid #1a2840; margin-top:6px; }
+
+.toggle-btn {
+  width:100%; padding:7px; background:var(--bg2);
+  border:1px solid #1e3050; border-radius:var(--r);
+  color:var(--dim); font-family:var(--mono); font-size:10px;
+  letter-spacing:1px; cursor:pointer; transition:all 0.2s; margin-top:4px;
+}
+.toggle-btn:hover, .toggle-btn.on { border-color:var(--cyan); color:var(--cyan); background:#091c2c; }
+
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ──────────────────────────────────────────────────── -->
+<header>
+  <div class="logo">RC<span>·</span>CAR</div>
+  <div class="pip"></div>
+  <div id="conn-badge">
+    <div class="dot" id="conn-dot"></div>
+    <span id="conn-label">connecting…</span>
+  </div>
+  <div class="header-right">
+    <span id="fps-display">– fps</span>
+    <span id="ip-display">–.–.–.–</span>
+  </div>
+</header>
+
+<!-- ── MAIN ────────────────────────────────────────────────────── -->
+<main>
+
+  <!-- Video column -->
+  <div class="video-panel">
+    <div class="video-wrap">
+      <img id="video-feed" src="/video_feed" alt="Camera feed">
+      <div class="video-overlay">
+        <div class="corner-mark tl"></div>
+        <div class="corner-mark tr"></div>
+        <div class="corner-mark bl"></div>
+        <div class="corner-mark br"></div>
+      </div>
+      <div id="no-signal">
+        <div class="ns-icon">📡</div>
+        <div class="ns-text">NO SIGNAL</div>
+      </div>
+    </div>
+
+    <!-- Telemetry strip -->
+    <div class="telem-bar">
+      <div class="telem-cell">
+        <div class="telem-label">Error</div>
+        <div class="telem-val" id="t-error">–</div>
+      </div>
+      <div class="telem-cell">
+        <div class="telem-label">Steering</div>
+        <div class="telem-val" id="t-steer">–</div>
+      </div>
+      <div class="telem-cell">
+        <div class="telem-label">Left Mtr</div>
+        <div class="telem-val" id="t-left">–</div>
+      </div>
+      <div class="telem-cell">
+        <div class="telem-label">Right Mtr</div>
+        <div class="telem-val" id="t-right">–</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Control column -->
+  <div class="right-panel">
+
+    <!-- Mode -->
+    <div class="card">
+      <div class="card-title">Drive Mode</div>
+      <div class="mode-row">
+        <button class="mode-btn" id="btn-manual" onclick="setMode('manual')">MANUAL</button>
+        <button class="mode-btn" id="btn-auto"   onclick="setMode('auto')">AUTO</button>
+      </div>
+    </div>
+
+    <!-- D-Pad -->
+    <div class="card">
+      <div class="card-title">Manual Control</div>
+      <div class="dpad">
+        <button class="dpad-btn" data-dir="up"    onmousedown="drive('forward')"   onmouseup="drive('stop')"   ontouchstart="drive('forward')"  ontouchend="drive('stop')">▲</button>
+        <button class="dpad-btn" data-dir="left"  onmousedown="drive('left')"      onmouseup="drive('stop')"   ontouchstart="drive('left')"     ontouchend="drive('stop')">◀</button>
+        <button class="dpad-btn" data-dir="stop"  onclick="drive('stop')">■</button>
+        <button class="dpad-btn" data-dir="right" onmousedown="drive('right')"     onmouseup="drive('stop')"   ontouchstart="drive('right')"    ontouchend="drive('stop')">▶</button>
+        <button class="dpad-btn" data-dir="down"  onmousedown="drive('backward')"  onmouseup="drive('stop')"   ontouchstart="drive('backward')" ontouchend="drive('stop')">▼</button>
+      </div>
+      <div class="key-hint">WASD / Arrow keys supported</div>
+    </div>
+
+    <!-- Steering gauge + motor bars -->
+    <div class="card">
+      <div class="card-title">Steering & Motors</div>
+      <div class="gauge-wrap">
+        <svg id="steering-gauge" width="160" height="80" viewBox="0 0 160 80">
+          <!-- arc track -->
+          <path d="M 20 76 A 60 60 0 0 1 140 76" fill="none" stroke="#1a2840" stroke-width="8" stroke-linecap="round"/>
+          <!-- arc fill (animated via JS) -->
+          <path id="gauge-arc" d="M 80 76 A 60 60 0 0 1 80 76" fill="none" stroke="#00d4e8" stroke-width="8" stroke-linecap="round"/>
+          <!-- center tick -->
+          <line x1="80" y1="16" x2="80" y2="24" stroke="#1a2840" stroke-width="2"/>
+          <!-- needle -->
+          <line id="gauge-needle" x1="80" y1="76" x2="80" y2="22"
+                stroke="#00d4e8" stroke-width="2" stroke-linecap="round"
+                transform="rotate(0, 80, 76)"/>
+          <!-- center dot -->
+          <circle cx="80" cy="76" r="4" fill="#00d4e8"/>
+          <!-- label -->
+          <text id="gauge-label" x="80" y="60" text-anchor="middle"
+                font-family="monospace" font-size="11" fill="#4a6070">0°</text>
+        </svg>
+      </div>
+
+      <!-- Left motor bar -->
+      <div class="motor-row">
+        <div class="motor-label">L</div>
+        <div class="motor-track"><div class="motor-fill" id="bar-left"></div></div>
+        <div class="motor-val" id="mv-left">0</div>
+      </div>
+      <!-- Right motor bar -->
+      <div class="motor-row">
+        <div class="motor-label">R</div>
+        <div class="motor-track"><div class="motor-fill" id="bar-right"></div></div>
+        <div class="motor-val" id="mv-right">0</div>
+      </div>
+    </div>
+
+    <!-- Lane detection status -->
+    <div class="card">
+      <div class="card-title">Lane Detection</div>
+      <div class="lane-status">
+        <div class="lane-pill" id="pill-left">LEFT</div>
+        <div class="lane-pill" id="pill-right">RIGHT</div>
+      </div>
+      <div style="margin-top:8px; font-family:var(--mono); font-size:10px; color:var(--dim);">
+        Lines: <span id="lane-lines">–</span>
+        &nbsp; Lost: <span id="lane-lost">–</span>
+      </div>
+    </div>
+
+    <!-- Obstacle Avoidance -->
+    <div class="card">
+      <div class="card-title">Obstacle Avoidance</div>
+
+      <!-- Model status -->
+      <div class="model-status">
+        <div class="model-dot loading" id="model-dot"></div>
+        <span id="model-label">Loading MiDaS depth model…</span>
+        <span style="margin-left:auto;color:var(--dim)" id="depth-fps-lbl">– fps</span>
+      </div>
+
+      <!-- Threat level badge -->
+      <div class="threat-badge" id="threat-badge">– – –</div>
+
+      <!-- Zone clearance bars: NEAR / LEFT / CENTER / RIGHT -->
+      <div class="zone-grid">
+        <div class="zone-cell">
+          <div class="zone-label">NEAR</div>
+          <div class="zone-track">
+            <div class="zone-fill ok" id="zf-near" style="height:0%"></div>
+          </div>
+          <div class="zone-val" id="zv-near">–</div>
+        </div>
+        <div class="zone-cell">
+          <div class="zone-label">LEFT</div>
+          <div class="zone-track">
+            <div class="zone-fill ok" id="zf-left" style="height:0%"></div>
+          </div>
+          <div class="zone-val" id="zv-left">–</div>
+        </div>
+        <div class="zone-cell">
+          <div class="zone-label">CENTER</div>
+          <div class="zone-track">
+            <div class="zone-fill ok" id="zf-center" style="height:0%"></div>
+          </div>
+          <div class="zone-val" id="zv-center">–</div>
+        </div>
+        <div class="zone-cell">
+          <div class="zone-label">RIGHT</div>
+          <div class="zone-track">
+            <div class="zone-fill ok" id="zf-right" style="height:0%"></div>
+          </div>
+          <div class="zone-val" id="zv-right">–</div>
+        </div>
+      </div>
+
+      <!-- Avoidance direction -->
+      <div class="avoid-row">
+        <span class="avoid-arrow" id="avoid-left">◀</span>
+        <span class="avoid-label" id="avoid-label">CLEAR</span>
+        <span class="avoid-arrow" id="avoid-right">▶</span>
+      </div>
+
+      <!-- Depth feed toggle -->
+      <button class="toggle-btn" id="depth-toggle-btn" onclick="toggleDepth()">
+        ▣ SHOW DEPTH VIEW
+      </button>
+      <div class="depth-panel" id="depth-panel">
+        <img class="depth-img" id="depth-img" src="" alt="Depth map">
+      </div>
+    </div>
+
+    <!-- Speed control -->
+    <div class="card">
+      <div class="card-title">Speed</div>
+      <div class="slider-row">
+        <div class="slider-header">
+          <span class="slider-name">Base Speed</span>
+          <span class="slider-val" id="lbl-speed">160</span>
+        </div>
+        <input type="range" id="sl-speed" min="60" max="220" value="160"
+               oninput="document.getElementById('lbl-speed').textContent=this.value">
+      </div>
+      <button class="apply-btn" onclick="applySpeed()">APPLY SPEED</button>
+    </div>
+
+    <!-- PID tuning -->
+    <div class="card">
+      <div class="card-title">PID Tuning</div>
+      <div class="slider-row">
+        <div class="slider-header">
+          <span class="slider-name">Kp — Proportional</span>
+          <span class="slider-val" id="lbl-kp">0.45</span>
+        </div>
+        <input type="range" id="sl-kp" min="0" max="2" step="0.01" value="0.45"
+               oninput="document.getElementById('lbl-kp').textContent=parseFloat(this.value).toFixed(2)">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header">
+          <span class="slider-name">Ki — Integral</span>
+          <span class="slider-val" id="lbl-ki">0.005</span>
+        </div>
+        <input type="range" id="sl-ki" min="0" max="0.1" step="0.001" value="0.005"
+               oninput="document.getElementById('lbl-ki').textContent=parseFloat(this.value).toFixed(3)">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header">
+          <span class="slider-name">Kd — Derivative</span>
+          <span class="slider-val" id="lbl-kd">0.15</span>
+        </div>
+        <input type="range" id="sl-kd" min="0" max="1" step="0.01" value="0.15"
+               oninput="document.getElementById('lbl-kd').textContent=parseFloat(this.value).toFixed(2)">
+      </div>
+      <button class="apply-btn" onclick="applyPID()">APPLY PID</button>
+    </div>
+
+  </div><!-- /right-panel -->
+</main>
+
+<script>
+/* ── State ─────────────────────────────────────────────────────── */
+let currentMode = "manual";
+let keysDown    = new Set();
+const POLL_MS   = 200;   // status poll interval
+
+/* ── Mode control ──────────────────────────────────────────────── */
+function setMode(mode) {
+  fetch("/api/mode", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({mode})
+  })
+  .then(r => r.json())
+  .then(d => applyModeUI(d.mode))
+  .catch(console.error);
+}
+
+function applyModeUI(mode) {
+  currentMode = mode;
+  const bm = document.getElementById("btn-manual");
+  const ba = document.getElementById("btn-auto");
+  bm.className = "mode-btn" + (mode === "manual" ? " active-manual" : "");
+  ba.className = "mode-btn" + (mode === "auto"   ? " active-auto"   : "");
+}
+
+/* ── D-Pad & keyboard ──────────────────────────────────────────── */
+const DIR_MAP = {
+  forward:  { left:  170, right:  170 },
+  backward: { left: -150, right: -150 },
+  left:     { left:  -90, right:  170 },
+  right:    { left:  170, right:  -90 },
+  stop:     { left:    0, right:    0 },
+};
+
+function drive(dir) {
+  if (currentMode !== "manual") return;
+  const cmd = DIR_MAP[dir] || { left: 0, right: 0 };
+  fetch("/api/control", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(cmd),
+  }).catch(console.error);
+}
+
+// Keyboard
+const KEY_TO_DIR = {
+  ArrowUp: "forward", w: "forward", W: "forward",
+  ArrowDown: "backward", s: "backward", S: "backward",
+  ArrowLeft: "left", a: "left", A: "left",
+  ArrowRight: "right", d: "right", D: "right",
+};
+
+document.addEventListener("keydown", e => {
+  const dir = KEY_TO_DIR[e.key];
+  if (!dir || keysDown.has(e.key)) return;
+  keysDown.add(e.key);
+  highlightDpad(dir, true);
+  drive(dir);
+});
+
+document.addEventListener("keyup", e => {
+  const dir = KEY_TO_DIR[e.key];
+  if (!dir) return;
+  keysDown.delete(e.key);
+  if (keysDown.size === 0) {
+    highlightDpad(dir, false);
+    drive("stop");
+  }
+});
+
+function highlightDpad(dir, on) {
+  const btn = document.querySelector(`[data-dir="${dir}"]`);
+  if (btn) btn.classList.toggle("pressed", on);
+}
+
+/* ── Speed & PID apply ─────────────────────────────────────────── */
+function applySpeed() {
+  const spd = parseInt(document.getElementById("sl-speed").value);
+  fetch("/api/pid", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ base_speed: spd }),
+  }).catch(console.error);
+}
+
+function applyPID() {
+  const kp = parseFloat(document.getElementById("sl-kp").value);
+  const ki = parseFloat(document.getElementById("sl-ki").value);
+  const kd = parseFloat(document.getElementById("sl-kd").value);
+  fetch("/api/pid", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ kp, ki, kd }),
+  }).catch(console.error);
+}
+
+/* ── Steering gauge ────────────────────────────────────────────── */
+function updateGauge(steerVal) {
+  // steerVal is PID output  −255…+255  →  needle  −90…+90 degrees
+  const deg     = Math.round(Math.max(-90, Math.min(90, steerVal * 90 / 255)));
+  const needle  = document.getElementById("gauge-needle");
+  const arcEl   = document.getElementById("gauge-arc");
+  const label   = document.getElementById("gauge-label");
+
+  needle.setAttribute("transform", `rotate(${deg}, 80, 76)`);
+  label.textContent = `${deg > 0 ? "+" : ""}${deg}°`;
+  label.setAttribute("fill", Math.abs(deg) > 45 ? "#ffb340" : "#4a6070");
+
+  // Arc from center to current angle
+  const rad  = (deg - 90) * Math.PI / 180;  // offset: 0° at bottom
+  const r    = 60;
+  const cx   = 80, cy = 76;
+  const x2   = cx + r * Math.cos(rad);
+  const y2   = cy + r * Math.sin(rad);
+  const largeArc = Math.abs(deg) > 90 ? 1 : 0;
+  const sweep    = deg >= 0 ? 1 : 0;
+  arcEl.setAttribute("d", `M 80 16 A ${r} ${r} 0 ${largeArc} ${sweep} ${x2.toFixed(1)} ${y2.toFixed(1)}`);
+  arcEl.setAttribute("stroke", deg > 20 ? "#ffb340" : deg < -20 ? "#1a8cff" : "#00d4e8");
+}
+
+/* ── Motor bars ────────────────────────────────────────────────── */
+function updateMotorBar(barId, valId, speed) {
+  const bar = document.getElementById(barId);
+  const val = document.getElementById(valId);
+  const pct = Math.abs(speed) / 255 * 100;
+  const fwd = speed >= 0;
+
+  bar.style.width = pct + "%";
+  bar.className   = "motor-fill " + (fwd ? "fwd" : "bwd");
+  bar.style.left  = fwd ? "0" : "auto";
+  bar.style.right = fwd ? "auto" : "0";
+  val.textContent = (speed >= 0 ? "+" : "") + speed;
+  val.style.color = Math.abs(speed) > 180 ? "#ffb340" : "#00d4e8";
+}
+
+/* ── Status poll ───────────────────────────────────────────────── */
+function pollStatus() {
+  fetch("/api/status")
+    .then(r => r.json())
+    .then(d => {
+      // Connection
+      const dot   = document.getElementById("conn-dot");
+      const label = document.getElementById("conn-label");
+      if (d.connected) {
+        dot.className   = "dot live";
+        label.textContent = "LIVE";
+        document.getElementById("no-signal").classList.add("hidden");
+      } else {
+        dot.className   = "dot offline";
+        label.textContent = "NO SIGNAL";
+        document.getElementById("no-signal").classList.remove("hidden");
+      }
+
+      // FPS
+      document.getElementById("fps-display").textContent = d.fps + " fps";
+
+      // Telemetry
+      const errEl = document.getElementById("t-error");
+      errEl.textContent = (d.error_px >= 0 ? "+" : "") + d.error_px + "px";
+      errEl.className   = "telem-val" + (Math.abs(d.error_px) > 30 ? " warn" : "");
+
+      document.getElementById("t-steer").textContent =
+        (d.steering >= 0 ? "+" : "") + Math.round(d.steering);
+
+      document.getElementById("t-left").textContent  = (d.left_speed  >= 0 ? "+" : "") + d.left_speed;
+      document.getElementById("t-right").textContent = (d.right_speed >= 0 ? "+" : "") + d.right_speed;
+
+      // Mode
+      applyModeUI(d.mode);
+
+      // Gauge
+      updateGauge(d.steering);
+
+      // Motor bars
+      updateMotorBar("bar-left",  "mv-left",  d.left_speed);
+      updateMotorBar("bar-right", "mv-right", d.right_speed);
+
+      // Lane pills
+      const ln = d.lane || {};
+      document.getElementById("pill-left").className  = "lane-pill" + (ln.left  ? " detected" : "");
+      document.getElementById("pill-right").className = "lane-pill" + (ln.right ? " detected" : "");
+      document.getElementById("lane-lines").textContent = ln.lines ?? "–";
+      document.getElementById("lane-lost").textContent  = ln.lost  ?? "–";
+
+      // Obstacle avoidance UI
+      updateObstacleUI(d.obstacle || {});
+
+      // Sync PID sliders from server (only if user isn't dragging them)
+      if (d.pid) {
+        syncSlider("sl-kp", "lbl-kp", d.pid.kp, 2);
+        syncSlider("sl-ki", "lbl-ki", d.pid.ki, 3);
+        syncSlider("sl-kd", "lbl-kd", d.pid.kd, 2);
+      }
+      syncSlider("sl-speed", "lbl-speed", d.base_speed, 0);
+    })
+    .catch(() => {
+      document.getElementById("conn-dot").className   = "dot offline";
+      document.getElementById("conn-label").textContent = "SERVER OFFLINE";
+    });
+}
+
+let sliderActive = null;
+document.querySelectorAll("input[type=range]").forEach(el => {
+  el.addEventListener("mousedown",  () => sliderActive = el.id);
+  el.addEventListener("touchstart", () => sliderActive = el.id);
+  el.addEventListener("mouseup",    () => setTimeout(() => sliderActive = null, 500));
+  el.addEventListener("touchend",   () => setTimeout(() => sliderActive = null, 500));
+});
+
+function syncSlider(slId, lblId, value, dec) {
+  if (sliderActive === slId) return;  // don't override while dragging
+  const sl  = document.getElementById(slId);
+  const lbl = document.getElementById(lblId);
+  if (sl && Math.abs(parseFloat(sl.value) - value) > 0.001) {
+    sl.value        = value;
+    lbl.textContent = parseFloat(value).toFixed(dec);
+  }
+}
+
+/* ── Obstacle avoidance UI ─────────────────────────────────────── */
+function updateObstacleUI(obs) {
+  // Model status dot
+  const mdot  = document.getElementById("model-dot");
+  const mlbl  = document.getElementById("model-label");
+  const dfps  = document.getElementById("depth-fps-lbl");
+
+  if (obs.depth_ready) {
+    mdot.className  = "model-dot ready";
+    mlbl.textContent = "MiDaS_small — ready";
+    dfps.textContent = (obs.depth_fps ?? 0).toFixed(1) + " fps";
+  } else {
+    mdot.className  = "model-dot loading";
+    mlbl.textContent = "Loading MiDaS depth model…";
+    dfps.textContent = "";
+  }
+
+  // Threat badge
+  const badge = document.getElementById("threat-badge");
+  const state = obs.state || "clear";
+  const badgeText = {
+    clear:    "✓  CLEAR",
+    caution:  "⚠  CAUTION",
+    danger:   "⛔  DANGER",
+    stopping: "■  STOPPING",
+  }[state] || "– – –";
+  badge.textContent = badgeText;
+  badge.className   = "threat-badge " + state;
+
+  // Zone bars
+  function updateZone(fillId, valId, score) {
+    const pct  = Math.round((score ?? 0) * 100);
+    const fill = document.getElementById(fillId);
+    const val  = document.getElementById(valId);
+    fill.style.height = pct + "%";
+    fill.className = "zone-fill " +
+      (pct > 35 ? "bad" : pct > 22 ? "warn" : "ok");
+    val.textContent = pct + "%";
+  }
+  updateZone("zf-near",   "zv-near",   obs.near);
+  updateZone("zf-left",   "zv-left",   obs.left);
+  updateZone("zf-center", "zv-center", obs.center);
+  updateZone("zf-right",  "zv-right",  obs.right);
+
+  // Avoidance direction arrows
+  const al  = document.getElementById("avoid-left");
+  const ar  = document.getElementById("avoid-right");
+  const alb = document.getElementById("avoid-label");
+  al.className = "avoid-arrow";
+  ar.className = "avoid-arrow";
+  if (obs.avoid_dir === "left") {
+    al.className = "avoid-arrow active";
+    alb.textContent = "STEER LEFT";
+  } else if (obs.avoid_dir === "right") {
+    ar.className = "avoid-arrow active";
+    alb.textContent = "STEER RIGHT";
+  } else if (obs.avoid_dir === "back") {
+    al.className = ar.className = "avoid-arrow active-back";
+    alb.textContent = "REVERSE";
+  } else {
+    alb.textContent = state === "clear" ? "CLEAR" : "HOLD";
+  }
+}
+
+/* ── Depth feed toggle ─────────────────────────────────────────── */
+let depthOpen = false;
+function toggleDepth() {
+  depthOpen = !depthOpen;
+  const panel = document.getElementById("depth-panel");
+  const btn   = document.getElementById("depth-toggle-btn");
+  const img   = document.getElementById("depth-img");
+  panel.classList.toggle("open", depthOpen);
+  btn.classList.toggle("on",    depthOpen);
+  btn.textContent = depthOpen ? "▣ HIDE DEPTH VIEW" : "▣ SHOW DEPTH VIEW";
+  if (depthOpen && !img.src.includes("depth_feed")) {
+    img.src = "/depth_feed";  // lazy-start depth stream
+  } else if (!depthOpen) {
+    img.src = "";             // stop stream when hidden
+  }
+}
+
+/* ── Init ──────────────────────────────────────────────────────── */
+fetch("/api/config").then(r => r.json()).then(d => {
+  document.getElementById("ip-display").textContent = d.esp32_ip || "–";
+}).catch(() => {});
+
+setInterval(pollStatus, POLL_MS);
+pollStatus();
+applyModeUI("manual");
+</script>
+</body>
+</html>

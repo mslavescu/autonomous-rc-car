@@ -1,0 +1,127 @@
+/*
+ * ESP32-CAM AI-Thinker board pin definitions
+ *
+ * Pinout:
+ *   GPIO 34  - CAM_VSYNC (SIOD)
+ *   GPIO 35  - CAM_HREF (SIOC)
+ *   GPIO 32  - CAM_PCLK (SCCB_SDA / LED)
+ *   GPIO 39  - CAM_XCLK (SCCB_SCL)
+ *   GPIO 36  - CAM_PWDN (IO4)
+ *   GPIO 13  - CAM_DATA0 (D0 / CLK)
+ *   GPIO 12  - CAM_DATA1 (D1 / BUSY)
+ *   GPIO 14  - CAM_DATA2 (D2)
+ *   GPIO 15  - CAM_DATA3 (D3)
+ *   GPIO 4   - CAM_DATA4 (D4 / LED)
+ *   GPIO 5   - CAM_DATA5 (D5)
+ *   GPIO 18  - CAM_DATA6 (D6)
+ *   GPIO 23  - CAM_DATA7 (D7)
+ *   GPIO 19  - CAM_SIOD (SIOD)
+ *   GPIO 21  - CAM_SIOC (SIOC)
+ *   GPIO 25  - CAM_RESET (RESET)
+ *   GPIO 26  - CAM_XCLK (XCLK)
+ *   GPIO 27  - CAM_PWDN (PWDN)
+ *   GPIO 22  - CAM_VSYNC (VSYNC)
+ *   GPIO 2   - CAM_HREF (HREF)
+ *   GPIO 0   - CAM_PCLK (PCLK / BOOT)
+ *   GPIO 2   - CAM_RESET (RESET)
+ *   GPIO 26  - CAM_XCLK (XCLK)
+ *   GPIO 35  - CAM_SIOD (SIOD)
+ *   GPIO 34  - CAM_SIOC (SIOC)
+ *   GPIO 39  - CAM_PWDN (PWDN)
+ *   GPIO 36  - CAM_RESET (RESET)
+ *   GPIO 39  - CAM_XCLK (XCLK)
+ *   GPIO 34  - CAM_SIOD (SIOD)
+ *   GPIO 35  - CAM_SIOC (SIOC)
+ *   GPIO 27  - CAM_PWDN (PWDN)
+ *   GPIO 25  - CAM_RESET (RESET)
+ *   GPIO 26  - CAM_XCLK (XCLK)
+ *   GPIO 21  - CAM_SIOD (SIOD)
+ *   GPIO 19  - CAM_SIOC (SIOC)
+ *   GPIO 18  - CAM_DATA6 (D6)
+ *   GPIO 16  - CAM_DATA4 (D4)
+ *   GPIO 4   - CAM_DATA5 (D5)
+ *   GPIO 2   - CAM_VSYNC (VSYNC)
+ *   GPIO 15  - CAM_HREF (HREF)
+ *   GPIO 13  - CAM_PCLK (PCLK)
+ *   GPIO 12  - CAM_DATA0 (D0)
+ *   GPIO 14  - CAM_DATA1 (D1)
+ *   GPIO 17  - CAM_DATA2 (D2)
+ *   GPIO 5   - CAM_DATA3 (D3)
+ *   GPIO 25  - CAM_DATA4 (D4)
+ *   GPIO 23  - CAM_DATA5 (D5)
+ *   GPIO 19  - CAM_DATA6 (D6)
+ *   GPIO 18  - CAM_DATA7 (D7)
+ *   GPIO 21  - CAM_SIOD (SIOD)
+ *   GPIO 26  - CAM_SIOC (SIOC)
+ *   GPIO 32  - CAM_PCLK (PCLK)
+ *   GPIO 35  - CAM_VSYNC (VSYNC)
+ *   GPIO 34  - CAM_HREF (HREF)
+ *   GPIO 39  - CAM_XCLK (XCLK)
+ *   GPIO 36  - CAM_PWDN (PWDN)
+ *   GPIO 0   - CAM_RESET (RESET)
+ *   GPIO 2   - CAM_LED (LED)
+ *   GPIO 4   - CAM_LED (LED)
+ *   GPIO 12  - CAM_DATA0 (D0)
+ *   GPIO 13  - CAM_DATA1 (D1)
+ *   GPIO 14  - CAM_DATA2 (D2)
+ *   GPIO 15  - CAM_DATA3 (D3)
+ *   GPIO 16  - CAM_DATA4 (D4)
+ *   GPIO 17  - CAM_DATA5 (D5)
+ *   GPIO 18  - CAM_DATA6 (D6)
+ *   GPIO 19  - CAM_DATA7 (D7)
+ *   GPIO 21  - CAM_SIOD (SIOD)
+ *   GPIO 23  - CAM_SIOC (SIOC)
+ *   GPIO 25  - CAM_RESET (RESET)
+ *   GPIO 26  - CAM_XCLK (XCLK)
+ *   GPIO 27  - CAM_PWDN (PWDN)
+ *   GPIO 32  - CAM_PCLK (PCLK)
+ *   GPIO 33  - CAM_VSYNC (VSYNC)
+ *   GPIO 34  - CAM_HREF (HREF)
+ *   GPIO 35  - CAM_SIOD (SIOD)
+ *   GPIO 36  - CAM_PWDN (PWDN)
+ *   GPIO 39  - CAM_XCLK (XCLK)
+ *   GPIO 0   - CAM_RESET (RESET)
+ *   GPIO 2   - CAM_LED (LED)
+ *   GPIO 4   - CAM_LED (LED)
+ *   GPIO 12  - CAM_DATA0 (D0)
+ *   GPIO 13  - CAM_DATA1 (D1)
+ *   GPIO 14  - CAM_DATA2 (D2)
+ *   GPIO 15  - CAM_DATA3 (D3)
+ *   GPIO 16  - CAM_DATA4 (D4)
+ *   GPIO 17  - CAM_DATA5 (D5)
+ *   GPIO 18  - CAM_DATA6 (D6)
+ *   GPIO 19  - CAM_DATA7 (D7)
+ *   GPIO 21  - CAM_SIOD (SIOD)
+ *   GPIO 23  - CAM_SIOC (SIOC)
+ *   GPIO 25  - CAM_RESET (RESET)
+ *   GPIO 26  - CAM_XCLK (XCLK)
+ *   GPIO 27  - CAM_PWDN (PWDN)
+ *   GPIO 32  - CAM_PCLK (PCLK)
+ *   GPIO 33  - CAM_VSYNC (VSYNC)
+ *   GPIO 34  - CAM_HREF (HREF)
+ *   GPIO 35  - CAM_SIOD (SIOD)
+ *   GPIO 36  - CAM_PWDN (PWDN)
+ *   GPIO 39  - CAM_XCLK (XCLK)
+ *   GPIO 0   - CAM_RESET (RESET)
+ *   GPIO 2   - CAM_LED (LED)
+ *   GPIO 4   - CAM_LED (LED)
+ */
+
+// ESP32-CAM AI-Thinker board pin definitions
+#define CAM_PIN_PWDN -1
+#define CAM_PIN_RESET -1
+#define CAM_PIN_XCLK 27
+#define CAM_PIN_SIOD 25
+#define CAM_PIN_SIOC 23
+
+#define CAM_PIN_D7 19
+#define CAM_PIN_D6 18
+#define CAM_PIN_D5 5
+#define CAM_PIN_D4 4
+#define CAM_PIN_D3 2
+#define CAM_PIN_D2 15
+#define CAM_PIN_D1 13
+#define CAM_PIN_D0 12
+#define CAM_PIN_VSYNC 32
+#define CAM_PIN_HREF 33
+#define CAM_PIN_PCLK 34
